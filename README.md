@@ -1,2 +1,138 @@
-# Accuracy-vs-Profit-Uplift-Modeling
-Causal ML framework for marketing campaign targeting using A/B testing, uplift modeling (S-, T-, and X-Learners), and profit-based evaluation on 64,000 customers. Shows that the most statistically accurate model is not always the most profitable.
+# Accuracy vs. Profit: An End-to-End ML Framework for Marketing A/B Testing and Uplift-Based Conversion Optimization
+
+Machine learning project combining **A/B testing**, **unsupervised segmentation**, **supervised classification**, and **causal ML (uplift modeling)** to decide *which* customers a marketing campaign should target — and to test whether the statistically best model is also the most profitable one.
+
+---
+
+## The Problem
+
+A company emails half its customers and not the other half. Conversions rise by 3%. Ship it to everyone?
+
+That single average hides four very different customer types:
+
+| Type | Behaviour | Should we contact? |
+|---|---|---|
+| **Persuadables** | Convert **only because** of the campaign | ✅ Yes — the only profitable group |
+| **Sure Things** | Convert anyway | ❌ No — wasted cost |
+| **Lost Causes** | Never convert | ❌ No — wasted cost |
+| **Sleeping Dogs** | Campaign **annoys** them | ❌❌ Never — actively harmful |
+
+Classical A/B testing gives one number for everyone and cannot distinguish these groups. This project can.
+
+---
+
+## Research Questions
+
+1. **RQ1** — Can unsupervised segmentation reveal which customer groups actually respond?
+2. **RQ2** — Does uplift modeling beat standard supervised response modeling on profit?
+3. **RQ3** — Does the model with the best statistical score (Qini) also earn the most money?
+
+---
+
+## Key Findings
+
+- **Uplift targeting beat response-model targeting by XX%** in campaign profit.
+- **Targeting everyone is not optimal.** Profit peaks at **XX%** targeting depth and declines after — in some conditions it turns negative.
+- **Campaign lift varied significantly across discovered customer segments**, confirming that the population average is misleading.
+- **When conversions are rare, uplift modeling offered no advantage** over a simple response model.
+- **The most accurate model was not the most profitable one.** In the imbalanced scenario, the model with the lowest PEHE (true error) earned **~11% less profit** than the model selected by Qini — statistical accuracy and business value diverged.
+
+---
+
+## Results
+
+![Profit vs Targeting Depth](results/figures/profit_vs_depth.png)
+*Expected profit across targeting depths. All curves peak well before 100% — contacting everyone destroys value.*
+
+![Profit Regret](results/figures/regret_by_scenario.png)
+*Profit lost by selecting models on Qini vs. true error (PEHE). Negative regret means the statistically-best model underperformed on profit.*
+
+---
+
+## Methodology
+
+**1. Data** — [Hillstrom MineThatData Email Challenge](http://www.minethatdata.com/) (64,000 real customers, randomized email campaign). Binary treatment: Mens E-Mail vs. No E-Mail.
+
+**2. Classical A/B Testing** — Sample ratio mismatch check, two-proportion z-test, Wilson confidence intervals, Cohen's h, power analysis.
+
+**3. Unsupervised Learning** — K-Means (k chosen via elbow + silhouette), PCA visualization, Isolation Forest for anomaly detection. Campaign lift computed *within each cluster*.
+
+**4. Supervised Learning** — Logistic Regression, Random Forest, XGBoost, LightGBM predicting conversion probability. Cross-validation, hyperparameter tuning, SHAP interpretability. Serves as the baseline that ignores treatment.
+
+**5. Causal ML** — S-Learner, T-Learner, X-Learner estimating per-customer treatment effect (CATE), implemented manually on LightGBM base learners.
+
+**6. Evaluation** — Qini coefficient, AUUC, cumulative gain, and expected profit, all implemented from scratch.
+
+**7. Synthetic Validation** — Since true uplift is unobservable in real data, a simulator generates data with **known ground-truth CATE**, enabling PEHE computation across four scenarios: `easy`, `rare_conversion`, `imbalanced`, `sleeping_dogs`.
+
+---
+
+## Why Uplift Needs Special Metrics
+
+A customer is either treated or not — **never both**. The true individual treatment effect is unobservable, so accuracy and ROC-AUC cannot be used.
+
+| Metric | Measures | Available on real data? |
+|---|---|---|
+| **Qini** | Ranking quality (count-based) | ✅ |
+| **AUUC** | Ranking quality (rate-based) | ✅ |
+| **PEHE** | True estimation error (RMSE on uplift) | ❌ Synthetic only |
+| **Expected Profit** | Business value | ✅ |
+
+The core contribution of this project is testing whether these agree. **They don't always.**
+
+---
+
+## Tech Stack
+
+`pandas` · `numpy` · `scikit-learn` · `lightgbm` · `xgboost` · `scipy` · `statsmodels` · `shap` · `matplotlib` · `seaborn`
+
+---
+
+## How to Run
+
+```bash
+git clone https://github.com/<your-username>/<repo-name>.git
+cd <repo-name>
+pip install -r requirements.txt
+jupyter notebook uplift_ab_testing.ipynb
+```
+
+Run all cells. Runtime ~10–15 minutes on CPU. All results are reproducible with `random_state=42`.
+
+---
+
+## Repository Structure
+
+```
+├── uplift_ab_testing.ipynb    # Complete analysis
+├── results/
+│   ├── figures/               # Generated plots
+│   └── tables/                # Result CSVs
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## Limitations
+
+- Cost per contact (₹2) and profit per conversion (₹200) are assumed, not measured. A sensitivity analysis across a cost/margin grid confirms conclusions are robust to these values.
+- PEHE is computable only on synthetic data; real-data conclusions rest on Qini, AUUC and profit.
+- Findings are not validated through a live holdout campaign.
+
+## Future Work
+
+- Live A/B validation: deploy the model's targeting list against a randomized holdout and measure realized revenue.
+- Extend to multi-treatment settings (multiple campaign variants).
+- Sequential/always-valid testing to address the peeking problem.
+- Revenue-based uplift rather than binary conversion.
+
+---
+
+## References
+
+- Diemert et al. (2018). *A Large Scale Benchmark for Uplift Modeling.* AdKDD.
+- Verbeke et al. (2022). *To Do or Not To Do? Cost-Sensitive Causal Classification with ITE Estimates.* European Journal of Operational Research.
+- Gubela & Lessmann (2019). *Response Transformation and Profit Decomposition for Revenue Uplift Modeling.*
+- Larsen et al. (2023). *Statistical Challenges in Online Controlled Experiments: A Review of A/B Testing Methodology.* The American Statistician.
+- Künzel et al. (2019). *Metalearners for Estimating Heterogeneous Treatment Effects.* PNAS.
